@@ -103,8 +103,8 @@ p&id/
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/pid-classifier.git
-cd pid-classifier
+git clone https://github.com/snehpatel14/P-id-project.git
+cd P-id-project
 
 # Create virtual environment (recommended)
 python -m venv venv
@@ -280,9 +280,9 @@ We welcome contributions! Please follow these steps:
 
 ### 🍴 Fork & Clone
 ```bash
-git fork https://github.com/yourusername/pid-classifier.git
-git clone https://github.com/yourusername/pid-classifier.git
-cd pid-classifier
+git fork https://github.com/snehpatel14/P-id-project.git
+git clone https://github.com/snehpatel14/P-id-project.git
+cd P-id-project
 ```
 
 ### 🌿 Create Branch
@@ -326,19 +326,19 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 📞 Support
 
-- 📧 **Email**: your.email@example.com
-- 🐛 **Issues**: [GitHub Issues](https://github.com/yourusername/pid-classifier/issues)
-- 💬 **Discussions**: [GitHub Discussions](https://github.com/yourusername/pid-classifier/discussions)
+- 📧 **Email**: snehpatel14@gmail.com
+- 🐛 **Issues**: [GitHub Issues](https://github.com/snehpatel14/P-id-project/issues)
+- 💬 **Discussions**: [GitHub Discussions](https://github.com/snehpatel14/P-id-project/discussions)
 
 ## 🌟 Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=yourusername/pid-classifier&type=Date)](https://star-history.com/#yourusername/pid-classifier&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=snehpatel14/P-id-project&type=Date)](https://star-history.com/#snehpatel14/P-id-project&Date)
 
 ---
 
 <div align="center">
 
-**Made with ❤️ by [Your Name]**
+**Made with ❤️ by Sneh Patel**
 
 [⬆️ Back to Top](#pid-symbol-classification--canvas-generation-system)
 
