@@ -1,0 +1,39 @@
+{
+  "canvas_info": {
+    "background_color": "#FFFFFF",
+    "height": 800,
+    "width": 1200
+  },
+  "symbols": [
+    {
+      "class": "centrifugal_pump",
+      "height": 100,
+      "instance_id": "centrifugal_pump_1",
+      "rotation": 0,
+      "scale": 1,
+      "width": 100,
+      "x": 44.5999755859375,
+      "y": 309.6000061035156
+    },
+    {
+      "class": "centrifugal_pump",
+      "height": 100,
+      "instance_id": "centrifugal_pump_2",
+      "rotation": 0,
+      "scale": 1,
+      "width": 100,
+      "x": 120,
+      "y": 120
+    },
+    {
+      "class": "fan",
+      "x": 100,
+      "y": 100,
+      "width": 100,
+      "height": 100,
+      "rotation": 0,
+      "scale": 1,
+      "instance_id": "fan_1"
+    }
+  ]
+}

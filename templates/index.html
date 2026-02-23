@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P&ID Symbol Classifier</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .upload-area {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        .upload-area.dragover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .probability-bar {
+            transition: width 0.5s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">P&ID Symbol Classifier</h1>
+            <p class="text-gray-600">Upload an image to classify P&ID symbols using MobileNetV2</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="grid lg:grid-cols-2 gap-8">
+            <!-- Upload Section -->
+            <section class="bg-white rounded-lg shadow-lg p-6">
+                <h2 class="text-2xl font-semibold mb-4 text-gray-800">Upload Image</h2>
+                
+                <!-- File Upload Area -->
+                <div id="uploadArea" class="upload-area rounded-lg p-8 text-center cursor-pointer hover:bg-gray-50">
+                    <svg class="mx-auto h-12 w-12 text-gray-400 mb-4" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                        <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <p class="text-gray-600 mb-2">Drag and drop an image here, or click to select</p>
+                    <p class="text-sm text-gray-500">Supports PNG, JPG, JPEG</p>
+                    <input type="file" id="fileInput" accept="image/*" class="hidden">
+                </div>
+
+                <!-- Preview Area -->
+                <div id="previewArea" class="mt-6 hidden">
+                    <h3 class="text-lg font-semibold mb-2 text-gray-800">Preview</h3>
+                    <img id="previewImage" class="w-full rounded-lg shadow-md" alt="Preview">
+                </div>
+
+                <!-- Predict Button -->
+                <button id="predictBtn" class="w-full mt-6 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300 disabled:bg-gray-400 disabled:cursor-not-allowed" disabled>
+                    <span id="btnText">Classify Symbol</span>
+                    <svg id="loadingSpinner" class="hidden animate-spin h-5 w-5 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </button>
+            </section>
+
+            <!-- Results Section -->
+            <section class="bg-white rounded-lg shadow-lg p-6">
+                <h2 class="text-2xl font-semibold mb-4 text-gray-800">Classification Results</h2>
+                
+                <!-- Results Display -->
+                <div id="resultsArea" class="hidden">
+                    <!-- Predicted Class -->
+                    <div class="mb-6 p-4 bg-blue-50 rounded-lg">
+                        <h3 class="text-lg font-semibold text-blue-800 mb-2">Predicted Class</h3>
+                        <p id="predictedClass" class="text-2xl font-bold text-blue-600"></p>
+                        <p id="confidence" class="text-sm text-blue-700 mt-1"></p>
+                    </div>
+
+                    <!-- All Probabilities -->
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-3">All Probabilities</h3>
+                        <div id="probabilitiesList" class="space-y-2">
+                            <!-- Probabilities will be inserted here -->
+                        </div>
+                    </div>
+
+                    <!-- Uploaded Image Display -->
+                    <div id="resultImageArea" class="hidden">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-2">Uploaded Image</h3>
+                        <img id="resultImage" class="w-full rounded-lg shadow-md" alt="Uploaded image">
+                    </div>
+                </div>
+
+                <!-- No Results Message -->
+                <div id="noResults" class="text-center py-8">
+                    <svg class="mx-auto h-12 w-12 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    <p class="text-gray-500">Upload an image to see classification results</p>
+                </div>
+
+                <!-- Error Message -->
+                <div id="errorArea" class="hidden p-4 bg-red-50 border border-red-200 rounded-lg">
+                    <h3 class="text-lg font-semibold text-red-800 mb-2">Error</h3>
+                    <p id="errorMessage" class="text-red-600"></p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Info Section -->
+        <section class="mt-8 bg-white rounded-lg shadow-lg p-6">
+            <h2 class="text-xl font-semibold mb-4 text-gray-800">Available Classes</h2>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                {% for class in classes %}
+                <div class="bg-gray-100 rounded-lg p-3 text-center">
+                    <span class="text-sm font-medium text-gray-700">{{ class.replace('_', ' ').title() }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // DOM Elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewArea = document.getElementById('previewArea');
+        const previewImage = document.getElementById('previewImage');
+        const predictBtn = document.getElementById('predictBtn');
+        const btnText = document.getElementById('btnText');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const resultsArea = document.getElementById('resultsArea');
+        const noResults = document.getElementById('noResults');
+        const errorArea = document.getElementById('errorArea');
+        const errorMessage = document.getElementById('errorMessage');
+        const predictedClass = document.getElementById('predictedClass');
+        const confidence = document.getElementById('confidence');
+        const probabilitiesList = document.getElementById('probabilitiesList');
+        const resultImageArea = document.getElementById('resultImageArea');
+        const resultImage = document.getElementById('resultImage');
+
+        let selectedFile = null;
+
+        // Upload area events
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            // Validate file type
+            if (!file.type.startsWith('image/')) {
+                showError('Please select an image file');
+                return;
+            }
+
+            selectedFile = file;
+            
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewArea.classList.remove('hidden');
+                predictBtn.disabled = false;
+                hideError();
+                hideResults();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        predictBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            // Show loading state
+            btnText.textContent = 'Classifying...';
+            loadingSpinner.classList.remove('hidden');
+            predictBtn.disabled = true;
+            hideError();
+            hideResults();
+
+            try {
+                const formData = new FormData();
+                formData.append('image', selectedFile);
+
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showResults(data);
+                } else {
+                    showError(data.error || 'Classification failed');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            } finally {
+                // Reset button state
+                btnText.textContent = 'Classify Symbol';
+                loadingSpinner.classList.add('hidden');
+                predictBtn.disabled = false;
+            }
+        });
+
+        function showResults(data) {
+            // Show predicted class
+            predictedClass.textContent = data.predicted_class.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+            confidence.textContent = `Confidence: ${data.confidence}%`;
+
+            // Show all probabilities
+            probabilitiesList.innerHTML = '';
+            const sortedProbs = Object.entries(data.all_probabilities).sort((a, b) => b[1] - a[1]);
+            
+            sortedProbs.forEach(([className, probability]) => {
+                const probDiv = document.createElement('div');
+                probDiv.className = 'flex items-center justify-between';
+                
+                const label = document.createElement('span');
+                label.className = 'text-sm font-medium text-gray-700';
+                label.textContent = className.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+                
+                const probContainer = document.createElement('div');
+                probContainer.className = 'flex items-center flex-1 ml-3';
+                
+                const probBar = document.createElement('div');
+                probBar.className = 'probability-bar bg-blue-500 h-2 rounded-full mr-2';
+                probBar.style.width = `${probability}%`;
+                
+                const probText = document.createElement('span');
+                probText.className = 'text-sm text-gray-600';
+                probText.textContent = `${probability.toFixed(1)}%`;
+                
+                probContainer.appendChild(probBar);
+                probContainer.appendChild(probText);
+                probDiv.appendChild(label);
+                probDiv.appendChild(probContainer);
+                probabilitiesList.appendChild(probDiv);
+            });
+
+            // Show uploaded image in results
+            if (data.image_data) {
+                resultImage.src = `data:image/png;base64,${data.image_data}`;
+                resultImageArea.classList.remove('hidden');
+            }
+
+            // Show results area
+            resultsArea.classList.remove('hidden');
+            noResults.classList.add('hidden');
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorArea.classList.remove('hidden');
+            resultsArea.classList.add('hidden');
+            noResults.classList.add('hidden');
+        }
+
+        function hideError() {
+            errorArea.classList.add('hidden');
+        }
+
+        function hideResults() {
+            resultsArea.classList.add('hidden');
+            noResults.classList.remove('hidden');
+            resultImageArea.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>

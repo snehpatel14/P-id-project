@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P&ID Canvas Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .canvas-container {
+            position: relative;
+            border: 2px solid #e5e7eb;
+            background-image: 
+                linear-gradient(rgba(229, 231, 235, 0.5) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(229, 231, 235, 0.5) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        
+        .symbol-item {
+            position: absolute;
+            cursor: move;
+            border: 2px solid transparent;
+            transition: border-color 0.2s;
+            user-select: none;
+        }
+        
+        .symbol-item:hover {
+            border-color: #3b82f6;
+        }
+        
+        .symbol-item.selected {
+            border-color: #ef4444;
+            box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+        }
+        
+        .symbol-label {
+            position: absolute;
+            top: -25px;
+            left: 0;
+            background: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            border: 1px solid #d1d5db;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        .symbol-hover-info {
+            position: absolute;
+            background: #1f2937;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            white-space: nowrap;
+            z-index: 1000;
+            pointer-events: none;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: 1px solid #374151;
+        }
+        
+        .symbol-hover-info::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #1f2937 transparent transparent transparent;
+        }
+        
+        .resize-handle {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #3b82f6;
+            border: 1px solid white;
+            border-radius: 50%;
+            cursor: nwse-resize;
+            bottom: -4px;
+            right: -4px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        
+        .symbol-item:hover .resize-handle,
+        .symbol-item.selected .resize-handle {
+            opacity: 1;
+        }
+        
+        .coordinate-input {
+            width: 80px;
+        }
+        
+        .json-editor {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            tab-size: 2;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">P&ID Canvas Editor</h1>
+            <p class="text-gray-600">Design and position P&ID symbols on canvas with coordinate control</p>
+        </header>
+
+        <div class="grid lg:grid-cols-3 gap-6">
+            <!-- Left Panel - Controls -->
+            <div class="lg:col-span-1 space-y-6">
+                <!-- Canvas Settings -->
+                <section class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Canvas Settings</h2>
+                    
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Width</label>
+                                <input type="number" id="canvasWidth" value="1200" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Height</label>
+                                <input type="number" id="canvasHeight" value="800" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Background Color</label>
+                            <input type="color" id="bgColor" value="#ffffff" class="w-full h-10 rounded-md cursor-pointer">
+                        </div>
+                        
+                        <button onclick="clearCanvas()" class="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md transition duration-300">
+                            Clear All Symbols
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Add Symbol -->
+                <section class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Add Symbol</h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Class</label>
+                            <select id="symbolClass" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="">Select a class...</option>
+                            </select>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">X Position</label>
+                                <input type="number" id="symbolX" value="100" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Y Position</label>
+                                <input type="number" id="symbolY" value="100" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Width</label>
+                                <input type="number" id="symbolWidth" value="100" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Height</label>
+                                <input type="number" id="symbolHeight" value="100" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Rotation (°)</label>
+                                <input type="number" id="symbolRotation" value="0" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Scale</label>
+                                <input type="number" id="symbolScale" value="1.0" step="0.1" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        
+                        <button onclick="addSymbol()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md transition duration-300">
+                            Add Symbol
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Symbol Properties -->
+                <section class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Selected Symbol</h2>
+                    
+                    <div id="selectedSymbolInfo" class="text-gray-500 text-center py-4">
+                        No symbol selected
+                    </div>
+                    
+                    <div id="symbolProperties" class="space-y-4 hidden">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">X Position</label>
+                                <input type="number" id="editX" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Y Position</label>
+                                <input type="number" id="editY" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Rotation (°)</label>
+                                <input type="number" id="editRotation" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Scale</label>
+                                <input type="number" id="editScale" step="0.1" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        
+                        <div class="flex space-x-2">
+                            <button onclick="updateSelectedSymbol()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md transition duration-300">
+                                Update
+                            </button>
+                            <button onclick="deleteSelectedSymbol()" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md transition duration-300">
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Center Panel - Canvas -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Canvas -->
+                <section class="bg-white rounded-lg shadow-lg p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">Canvas</h2>
+                        <div class="flex space-x-2">
+                            <button onclick="generateCanvas()" class="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-4 rounded-md transition duration-300">
+                                Generate PNG
+                            </button>
+                            <button onclick="saveCoordinates()" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-md transition duration-300">
+                                Save Coordinates
+                            </button>
+                            <button onclick="loadCoordinates()" class="bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-md transition duration-300">
+                                Reload
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="canvasContainer" class="canvas-container overflow-auto" style="height: 600px;">
+                        <!-- Symbols will be placed here -->
+                    </div>
+                </section>
+
+                <!-- Generated Canvas Preview -->
+                <section class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">Generated Canvas Preview</h2>
+                    
+                    <div id="canvasPreview" class="text-center text-gray-500 py-8">
+                        Click "Generate PNG" to create the canvas
+                    </div>
+                </section>
+
+                <!-- JSON Editor -->
+                <section class="bg-white rounded-lg shadow-lg p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">JSON Coordinates</h2>
+                        <button onclick="applyJsonChanges()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md transition duration-300">
+                            Apply Changes
+                        </button>
+                    </div>
+                    
+                    <textarea id="jsonEditor" class="json-editor w-full h-64 p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="JSON coordinates will appear here..."></textarea>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let coordinates = {
+            canvas_info: { width: 1200, height: 800, background_color: "#FFFFFF" },
+            symbols: []
+        };
+        
+        let selectedSymbol = null;
+        let isDragging = false;
+        let dragOffset = { x: 0, y: 0 };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            loadClasses();
+            loadCoordinates();
+            setupCanvasEvents();
+        });
+
+        async function loadClasses() {
+            try {
+                const response = await fetch('/api/classes');
+                const data = await response.json();
+                const select = document.getElementById('symbolClass');
+                
+                data.classes.forEach(cls => {
+                    const option = document.createElement('option');
+                    option.value = cls;
+                    option.textContent = cls.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading classes:', error);
+            }
+        }
+
+        async function loadCoordinates() {
+            try {
+                const response = await fetch('/api/coordinates');
+                if (response.ok) {
+                    coordinates = await response.json();
+                    updateCanvas();
+                    updateJsonEditor();
+                }
+            } catch (error) {
+                console.error('Error loading coordinates:', error);
+            }
+        }
+
+        async function saveCoordinates() {
+            try {
+                const response = await fetch('/api/coordinates', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(coordinates)
+                });
+                
+                if (response.ok) {
+                    showNotification('Coordinates saved successfully!', 'success');
+                }
+            } catch (error) {
+                console.error('Error saving coordinates:', error);
+                showNotification('Error saving coordinates', 'error');
+            }
+        }
+
+        function updateCanvas() {
+            const container = document.getElementById('canvasContainer');
+            container.innerHTML = '';
+            container.style.width = coordinates.canvas_info.width + 'px';
+            container.style.height = coordinates.canvas_info.height + 'px';
+            container.style.backgroundColor = coordinates.canvas_info.background_color;
+
+            coordinates.symbols.forEach(symbol => {
+                const symbolEl = createSymbolElement(symbol);
+                container.appendChild(symbolEl);
+            });
+        }
+
+        function createSymbolElement(symbol) {
+            const div = document.createElement('div');
+            div.className = 'symbol-item';
+            div.id = symbol.instance_id;
+            div.style.left = symbol.x + 'px';
+            div.style.top = symbol.y + 'px';
+            div.style.width = symbol.width + 'px';
+            div.style.height = symbol.height + 'px';
+            div.style.transform = `rotate(${symbol.rotation}deg) scale(${symbol.scale})`;
+            div.style.transformOrigin = 'center center';
+            
+            // Add label
+            const label = document.createElement('div');
+            label.className = 'symbol-label';
+            label.textContent = symbol.instance_id;
+            div.appendChild(label);
+            
+            // Add resize handle
+            const resizeHandle = document.createElement('div');
+            resizeHandle.className = 'resize-handle';
+            div.appendChild(resizeHandle);
+            
+            // Add placeholder content
+            div.style.backgroundColor = '#f3f4f6';
+            div.style.border = '2px dashed #9ca3af';
+            div.style.display = 'flex';
+            div.style.alignItems = 'center';
+            div.style.justifyContent = 'center';
+            div.style.fontSize = '12px';
+            div.style.color = '#6b7280';
+            div.innerHTML += `<span style="position: absolute;">${symbol.class.replace('_', ' ').toUpperCase()}</span>`;
+            
+            // Add event listeners
+            div.addEventListener('mousedown', startDrag);
+            div.addEventListener('click', selectSymbol);
+            div.addEventListener('mouseenter', showSymbolHover);
+            div.addEventListener('mouseleave', hideSymbolHover);
+            
+            return div;
+        }
+
+        function startDrag(e) {
+            if (e.target.classList.contains('resize-handle')) return;
+            
+            isDragging = true;
+            const symbolEl = e.currentTarget;
+            selectedSymbol = coordinates.symbols.find(s => s.instance_id === symbolEl.id);
+            
+            const rect = symbolEl.getBoundingClientRect();
+            const containerRect = document.getElementById('canvasContainer').getBoundingClientRect();
+            
+            dragOffset.x = e.clientX - rect.left;
+            dragOffset.y = e.clientY - rect.top;
+            
+            document.addEventListener('mousemove', drag);
+            document.addEventListener('mouseup', stopDrag);
+            
+            e.preventDefault();
+        }
+
+        function drag(e) {
+            if (!isDragging || !selectedSymbol) return;
+            
+            const container = document.getElementById('canvasContainer');
+            const containerRect = container.getBoundingClientRect();
+            
+            const newX = Math.max(0, Math.min(e.clientX - containerRect.left - dragOffset.x, 
+                                           coordinates.canvas_info.width - selectedSymbol.width));
+            const newY = Math.max(0, Math.min(e.clientY - containerRect.top - dragOffset.y, 
+                                           coordinates.canvas_info.height - selectedSymbol.height));
+            
+            selectedSymbol.x = newX;
+            selectedSymbol.y = newY;
+            
+            const symbolEl = document.getElementById(selectedSymbol.instance_id);
+            symbolEl.style.left = newX + 'px';
+            symbolEl.style.top = newY + 'px';
+            
+            updateJsonEditor();
+        }
+
+        function stopDrag() {
+            isDragging = false;
+            document.removeEventListener('mousemove', drag);
+            document.removeEventListener('mouseup', stopDrag);
+        }
+
+        function showSymbolHover(e) {
+            const symbolEl = e.currentTarget;
+            const symbol = coordinates.symbols.find(s => s.instance_id === symbolEl.id);
+            
+            if (!symbol) return;
+            
+            // Remove existing hover info
+            hideSymbolHover();
+            
+            // Create hover info element
+            const hoverInfo = document.createElement('div');
+            hoverInfo.className = 'symbol-hover-info';
+            hoverInfo.id = 'symbol-hover-info';
+            
+            // Format symbol name
+            const formattedName = symbol.class.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+            
+            // Create content
+            hoverInfo.innerHTML = `
+                <div style="font-weight: 600; margin-bottom: 4px;">${formattedName}</div>
+                <div style="font-size: 12px; opacity: 0.8;">
+                    ID: ${symbol.instance_id}<br>
+                    Position: (${symbol.x}, ${symbol.y})<br>
+                    Size: ${symbol.width}x${symbol.height}<br>
+                    Rotation: ${symbol.rotation}°<br>
+                    Scale: ${symbol.scale}x
+                </div>
+            `;
+            
+            // Position hover info
+            const rect = symbolEl.getBoundingClientRect();
+            const containerRect = document.getElementById('canvasContainer').getBoundingClientRect();
+            
+            hoverInfo.style.left = (rect.left - containerRect.left + rect.width / 2 - 75) + 'px';
+            hoverInfo.style.top = (rect.top - containerRect.top - 80) + 'px';
+            
+            // Add to container
+            document.getElementById('canvasContainer').appendChild(hoverInfo);
+        }
+
+        function hideSymbolHover() {
+            const existingHover = document.getElementById('symbol-hover-info');
+            if (existingHover) {
+                existingHover.remove();
+            }
+        }
+
+        function selectSymbol(e) {
+            if (isDragging) return;
+            
+            // Remove previous selection
+            document.querySelectorAll('.symbol-item').forEach(el => {
+                el.classList.remove('selected');
+            });
+            
+            // Add selection to current symbol
+            const symbolEl = e.currentTarget;
+            symbolEl.classList.add('selected');
+            
+            // Update selected symbol info
+            selectedSymbol = coordinates.symbols.find(s => s.instance_id === symbolEl.id);
+            updateSymbolProperties();
+        }
+
+        function updateSymbolProperties() {
+            const infoDiv = document.getElementById('selectedSymbolInfo');
+            const propsDiv = document.getElementById('symbolProperties');
+            
+            if (selectedSymbol) {
+                infoDiv.classList.add('hidden');
+                propsDiv.classList.remove('hidden');
+                
+                document.getElementById('editX').value = selectedSymbol.x;
+                document.getElementById('editY').value = selectedSymbol.y;
+                document.getElementById('editRotation').value = selectedSymbol.rotation;
+                document.getElementById('editScale').value = selectedSymbol.scale;
+            } else {
+                infoDiv.classList.remove('hidden');
+                propsDiv.classList.add('hidden');
+            }
+        }
+
+        function updateSelectedSymbol() {
+            if (!selectedSymbol) return;
+            
+            selectedSymbol.x = parseFloat(document.getElementById('editX').value);
+            selectedSymbol.y = parseFloat(document.getElementById('editY').value);
+            selectedSymbol.rotation = parseFloat(document.getElementById('editRotation').value);
+            selectedSymbol.scale = parseFloat(document.getElementById('editScale').value);
+            
+            updateCanvas();
+            updateJsonEditor();
+            showNotification('Symbol updated successfully!', 'success');
+        }
+
+        function deleteSelectedSymbol() {
+            if (!selectedSymbol) return;
+            
+            if (confirm(`Delete ${selectedSymbol.instance_id}?`)) {
+                coordinates.symbols = coordinates.symbols.filter(s => s.instance_id !== selectedSymbol.instance_id);
+                selectedSymbol = null;
+                
+                updateCanvas();
+                updateJsonEditor();
+                updateSymbolProperties();
+                showNotification('Symbol deleted successfully!', 'success');
+            }
+        }
+
+        async function addSymbol() {
+            const class_name = document.getElementById('symbolClass').value;
+            if (!class_name) {
+                showNotification('Please select a class', 'error');
+                return;
+            }
+            
+            const symbolData = {
+                class: class_name,
+                x: parseInt(document.getElementById('symbolX').value),
+                y: parseInt(document.getElementById('symbolY').value),
+                width: parseInt(document.getElementById('symbolWidth').value),
+                height: parseInt(document.getElementById('symbolHeight').value),
+                rotation: parseInt(document.getElementById('symbolRotation').value),
+                scale: parseFloat(document.getElementById('symbolScale').value)
+            };
+            
+            try {
+                const response = await fetch('/api/add_symbol', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(symbolData)
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    symbolData.instance_id = result.instance_id;
+                    coordinates.symbols.push(symbolData);
+                    
+                    updateCanvas();
+                    updateJsonEditor();
+                    showNotification('Symbol added successfully!', 'success');
+                }
+            } catch (error) {
+                console.error('Error adding symbol:', error);
+                showNotification('Error adding symbol', 'error');
+            }
+        }
+
+        function clearCanvas() {
+            if (confirm('Are you sure you want to remove all symbols from the canvas?')) {
+                coordinates.symbols = [];
+                selectedSymbol = null;
+                
+                updateCanvas();
+                updateJsonEditor();
+                updateSymbolProperties();
+                showNotification('Canvas cleared successfully!', 'success');
+                
+                // Also save to file
+                saveCoordinates();
+            }
+        }
+
+        async function generateCanvas() {
+            try {
+                const response = await fetch('/api/generate_canvas', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ coordinates: coordinates })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    const previewDiv = document.getElementById('canvasPreview');
+                    previewDiv.innerHTML = `<img src="data:image/png;base64,${result.image_data}" class="mx-auto max-w-full border border-gray-300 rounded-lg">`;
+                    
+                    showNotification('Canvas generated successfully!', 'success');
+                }
+            } catch (error) {
+                console.error('Error generating canvas:', error);
+                showNotification('Error generating canvas', 'error');
+            }
+        }
+
+        function updateJsonEditor() {
+            const editor = document.getElementById('jsonEditor');
+            editor.value = JSON.stringify(coordinates, null, 2);
+        }
+
+        function applyJsonChanges() {
+            try {
+                const newCoordinates = JSON.parse(document.getElementById('jsonEditor').value);
+                coordinates = newCoordinates;
+                updateCanvas();
+                showNotification('JSON changes applied!', 'success');
+            } catch (error) {
+                showNotification('Invalid JSON format', 'error');
+            }
+        }
+
+        function setupCanvasEvents() {
+            const container = document.getElementById('canvasContainer');
+            
+            container.addEventListener('click', function(e) {
+                if (e.target === container) {
+                    // Deselect if clicking on empty canvas
+                    document.querySelectorAll('.symbol-item').forEach(el => {
+                        el.classList.remove('selected');
+                    });
+                    selectedSymbol = null;
+                    updateSymbolProperties();
+                }
+            });
+        }
+
+        function showNotification(message, type) {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 ${
+                type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
+            }`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
